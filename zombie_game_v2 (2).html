@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>末日生存：喪屍圍城 3D</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #050508;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Microsoft JhengHei', 'Segoe UI', sans-serif;
+            color: #fff;
+            overflow: hidden;
+            user-select: none;
+        }
+        #game-container {
+            position: relative;
+            width: 1000px;
+            height: 700px;
+            border: 3px solid #1a1a2e;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 0 100px rgba(20, 20, 40, 0.8), inset 0 0 150px rgba(0,0,0,0.5);
+            cursor: none;
+        }
+        #gameCanvas {
+            display: block;
+            background: linear-gradient(180deg, #0a0a15 0%, #0d0d18 50%, #12121f 100%);
+        }
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 100%);
+            z-index: 10;
+        }
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 20px;
+            font-weight: 600;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+        }
+        .stat-icon {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+        }
+        .stat-value {
+            color: #fff;
+            min-width: 50px;
+        }
+        .stat-hp .stat-value { color: #4dff4d; }
+        .stat-money .stat-value { color: #ffd700; }
+        .stat-kills .stat-value { color: #ff6b6b; }
+        .stat-wave .stat-value { color: #00d4ff; }
+        
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 20;
+        }
+        #crosshair .dot {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 6px;
+            height: 6px;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 15px #fff, 0 0 30px rgba(255,255,255,0.5);
+        }
+        #crosshair .ring {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 30px;
+            height: 30px;
+            border: 2px solid rgba(255,255,255,0.9);
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+        #crosshair .line {
+            position: absolute;
+            background: rgba(255,255,255,0.8);
+            box-shadow: 0 0 5px rgba(255,255,255,0.5);
+        }
+        #crosshair .line.h { width: 10px; height: 2px; top: 50%; transform: translateY(-50%); }
+        #crosshair .line.h.left { left: -15px; }
+        #crosshair .line.h.right { right: -15px; }
+        #crosshair .line.v { width: 2px; height: 10px; left: 50%; transform: translateX(-50%); }
+        #crosshair .line.v.top { top: -15px; }
+        #crosshair .line.v.bottom { bottom: -15px; }
+        
+        #weapon-panel {
+            position: absolute;
+            bottom: 25px;
+            left: 25px;
+            display: flex;
+            gap: 12px;
+            z-index: 10;
+        }
+        .weapon-slot {
+            width: 80px;
+            height: 50px;
+            background: rgba(10,10,20,0.85);
+            border: 2px solid #2a2a4a;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .weapon-slot.active {
+            border-color: #ff6b35;
+            box-shadow: 0 0 20px rgba(255,107,53,0.6), inset 0 0 15px rgba(255,107,53,0.2);
+            background: rgba(255,107,53,0.15);
+        }
+        .weapon-slot .key {
+            font-size: 13px;
+            color: #555;
+            margin-bottom: 3px;
+        }
+        .weapon-slot .name {
+            font-size: 12px;
+            color: #999;
+        }
+        
+        #ammo-panel {
+            position: absolute;
+            bottom: 25px;
+            right: 25px;
+            text-align: right;
+            z-index: 10;
+        }
+        #ammo-text {
+            font-size: 42px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 0 25px rgba(255,255,255,0.6);
+        }
+        #ammo-text .current { color: #ff6b35; }
+        #ammo-text .max { font-size: 22px; color: #555; }
+        #weapon-name { font-size: 18px; color: #777; margin-top: 8px; }
+        #reload-bar { width: 160px; height: 7px; background: #1a1a2a; border-radius: 4px; margin-top: 10px; overflow: hidden; margin-left: auto; }
+        #reload-fill { height: 100%; background: linear-gradient(90deg, #ff6b35, #ffd700); width: 0%; transition: width 0.1s; }
+        
+        #wave-text {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 80px;
+            font-weight: 900;
+            color: #ff3333;
+            text-shadow: 0 0 50px #ff0000, 0 0 100px #ff0000, 0 0 150px rgba(255,0,0,0.5);
+            opacity: 0;
+            transition: opacity 0.5s;
+            pointer-events: none;
+            letter-spacing: 10px;
+        }
+        #wave-subtext {
+            position: absolute;
+            top: 55%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 26px;
+            color: #fff;
+            opacity: 0;
+            transition: opacity 0.5s;
+            pointer-events: none;
+            letter-spacing: 5px;
+        }
+        
+        #damage-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s;
+            z-index: 15;
+        }
+        #damage-overlay.hit { background: radial-gradient(ellipse at center, transparent 35%, rgba(255,0,0,0.6) 100%); }
+        #damage-overlay.low-hp { animation: pulse-red 1s infinite; }
+        @keyframes pulse-red {
+            0%, 100% { box-shadow: inset 0 0 120px rgba(255,0,0,0.4); }
+            50% { box-shadow: inset 0 0 180px rgba(255,0,0,0.6); }
+        }
+        
+        #shop-panel {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(10,10,20,0.98);
+            border: 2px solid #3a3a5a;
+            border-radius: 18px;
+            padding: 30px;
+            z-index: 100;
+            display: none;
+            min-width: 450px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+        }
+        #shop-panel h2 { text-align: center; color: #ffd700; font-size: 32px; margin-bottom: 25px; text-shadow: 0 0 25px rgba(255,215,0,0.6); }
+        .shop-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px 18px;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid #333;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .shop-item:hover { background: rgba(255,255,255,0.08); border-color: #555; }
+        .shop-item.disabled { opacity: 0.5; cursor: not-allowed; }
+        .shop-item .item-info { display: flex; align-items: center; gap: 15px; }
+        .shop-item .item-icon { font-size: 28px; }
+        .shop-item .item-name { font-size: 18px; font-weight: 600; }
+        .shop-item .item-desc { font-size: 13px; color: #777; }
+        .shop-item .item-price { color: #ffd700; font-weight: bold; font-size: 20px; }
+        #shop-hint { position: absolute; bottom: 110px; left: 50%; transform: translateX(-50%); color: #666; font-size: 15px; z-index: 10; }
+        
+        #start-screen, #message {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, #0a0510 0%, #050510 50%, #051015 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+        #start-screen h1 {
+            font-size: 60px;
+            color: #ff3333;
+            text-shadow: 0 0 40px #ff0000, 0 0 80px #800, 0 0 120px rgba(255,0,0,0.4);
+            margin-bottom: 10px;
+            letter-spacing: 6px;
+        }
+        #start-screen h2 { font-size: 22px; color: #444; margin-bottom: 50px; letter-spacing: 8px; }
+        #start-screen button, #message button {
+            background: linear-gradient(135deg, #ff4444, #aa0000);
+            color: #fff;
+            border: none;
+            padding: 18px 70px;
+            font-size: 24px;
+            cursor: pointer;
+            font-family: inherit;
+            border-radius: 10px;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            transition: all 0.3s;
+            box-shadow: 0 5px 30px rgba(255,0,0,0.5);
+        }
+        #start-screen button:hover, #message button:hover { transform: scale(1.06); box-shadow: 0 8px 40px rgba(255,0,0,0.7); }
+        #controls-info { color: #333; font-size: 14px; margin-top: 60px; text-align: center; line-height: 2.5; }
+        #controls-info kbd { background: #1a1a2a; padding: 5px 14px; border-radius: 5px; border: 1px solid #333; color: #666; margin: 0 4px; }
+        #message h1 { font-size: 54px; color: #ff3333; text-shadow: 0 0 40px #ff0000; margin-bottom: 18px; }
+        #message p { font-size: 20px; color: #666; margin-bottom: 35px; }
+        #message .stats { display: flex; gap: 50px; margin-bottom: 35px; }
+        #message .stat-item { text-align: center; }
+        #message .stat-item .value { font-size: 36px; font-weight: bold; color: #fff; }
+        #message .stat-item .label { font-size: 15px; color: #555; }
+        
+        .control-hint {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #555;
+            font-size: 13px;
+            z-index: 10;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas" width="1000" height="700"></canvas>
+        
+        <div id="ui">
+            <div class="stat stat-hp">
+                <span class="stat-icon">❤️</span>
+                <span class="stat-value" id="hp">100</span>
+            </div>
+            <div class="stat stat-money">
+                <span class="stat-icon">💰</span>
+                <span class="stat-value" id="money">0</span>
+            </div>
+            <div class="stat stat-kills">
+                <span class="stat-icon">💀</span>
+                <span class="stat-value" id="kills">0</span>
+            </div>
+            <div class="stat stat-wave">
+                <span class="stat-icon">🌊</span>
+                <span>Wave</span>
+                <span class="stat-value" id="wave">1</span>
+            </div>
+        </div>
+        
+        <div id="crosshair">
+            <div class="dot"></div>
+            <div class="ring"></div>
+            <div class="line h left"></div>
+            <div class="line h right"></div>
+            <div class="line v top"></div>
+            <div class="line v bottom"></div>
+        </div>
+        
+        <div id="weapon-panel">
+            <div class="weapon-slot active" data-weapon="pistol">
+                <span class="key">1</span>
+                <span class="name">手槍</span>
+            </div>
+            <div class="weapon-slot" data-weapon="rifle">
+                <span class="key">2</span>
+                <span class="name">步槍</span>
+            </div>
+            <div class="weapon-slot" data-weapon="shotgun">
+                <span class="key">3</span>
+                <span class="name">散彈槍</span>
+            </div>
+            <div class="weapon-slot" data-weapon="sniper">
+                <span class="key">4</span>
+                <span class="name">狙擊槍</span>
+            </div>
+            <div class="weapon-slot" data-weapon="minigun">
+                <span class="key">5</span>
+                <span class="name">機關槍</span>
+            </div>
+        </div>
+        
+        <div id="ammo-panel">
+            <div id="ammo-text">
+                <span class="current" id="ammo">∞</span>
+            </div>
+            <div id="weapon-name">手槍</div>
+            <div id="reload-bar"><div id="reload-fill"></div></div>
+        </div>
+        
+        <div class="control-hint">🎯 滑鼠控制方向 | 🚶 按住左鍵前進 | 🔫 左鍵射擊</div>
+        
+        <div id="shop-hint">按 <kbd>B</kbd> 開啟商店</div>
+        
+        <div id="wave-text">WAVE</div>
+        <div id="wave-subtext">準備好面對死亡了？</div>
+        
+        <div id="damage-overlay"></div>
+        
+        <div id="shop-panel">
+            <h2>🏪 武器商店</h2>
+            <div class="shop-item" data-item="medkit" data-price="100">
+                <div class="item-info">
+                    <span class="item-icon">💊</span>
+                    <div>
+                        <div class="item-name">急救包</div>
+                        <div class="item-desc">恢復 50 生命值</div>
+                    </div>
+                </div>
+                <span class="item-price">$100</span>
+            </div>
+            <div class="shop-item" data-item="rifle_ammo" data-price="50">
+                <div class="item-info">
+                    <span class="item-icon">🔫</span>
+                    <div>
+                        <div class="item-name">步槍子彈</div>
+                        <div class="item-desc">+30 發子彈</div>
+                    </div>
+                </div>
+                <span class="item-price">$50</span>
+            </div>
+            <div class="shop-item" data-item="shotgun_ammo" data-price="80">
+                <div class="item-info">
+                    <span class="item-icon">🔫</span>
+                    <div>
+                        <div class="item-name">散彈槍子彈</div>
+                        <div class="item-desc">+10 發子彈</div>
+                    </div>
+                </div>
+                <span class="item-price">$80</span>
+            </div>
+            <div class="shop-item" data-item="sniper_ammo" data-price="100">
+                <div class="item-info">
+                    <span class="item-icon">🔫</span>
+                    <div>
+                        <div class="item-name">狙擊槍子彈</div>
+                        <div class="item-desc">+8 發子彈</div>
+                    </div>
+                </div>
+                <span class="item-price">$100</span>
+            </div>
+            <div class="shop-item" data-item="minigun_ammo" data-price="150">
+                <div class="item-info">
+                    <span class="item-icon">🔫</span>
+                    <div>
+                        <div class="item-name">機關槍子彈</div>
+                        <div class="item-desc">+100 發子彈</div>
+                    </div>
+                </div>
+                <span class="item-price">$150</span>
+            </div>
+            <div class="shop-item" data-item="buy_sniper" data-price="500">
+                <div class="item-info">
+                    <span class="item-icon">🎯</span>
+                    <div>
+                        <div class="item-name">購買狙擊槍</div>
+                        <div class="item-desc">高傷害遠程武器</div>
+                    </div>
+                </div>
+                <span class="item-price">$500</span>
+            </div>
+            <div class="shop-item" data-item="buy_minigun" data-price="800">
+                <div class="item-info">
+                    <span class="item-icon">⚡</span>
+                    <div>
+                        <div class="item-name">購買機關槍</div>
+                        <div class="item-desc">瘋狂掃射利器</div>
+                    </div>
+                </div>
+                <span class="item-price">$800</span>
+            </div>
+        </div>
+        
+        <div id="start-screen">
+            <h1>末日生存 3D</h1>
+            <h2>SURVIVAL HORROR</h2>
+            <button onclick="startGame()">開始遊戲</button>
+            <div id="controls-info">
+                <kbd>滑鼠左鍵</kbd> 前進 + 射擊 | <kbd>滑鼠移動</kbd> 控制方向<br>
+                <kbd>1-5</kbd> 切換武器 | <kbd>R</kbd> 填彈 | <kbd>B</kbd> 商店
+            </div>
+        </div>
+        
+        <div id="message" style="display: none;">
+            <h1>遊戲結束</h1>
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="value" id="final-kills">0</div>
+                    <div class="label">擊殺數</div>
+                </div>
+                <div class="stat-item">
+                    <div class="value" id="final-wave">0</div>
+                    <div class="label">波次</div>
+                </div>
+                <div class="stat-item">
+                    <div class="value" id="final-money">0</div>
+                    <div class="label">金幣</div>
+                </div>
+            </div>
+            <p id="msg-text">你被喪屍撕碎了...</p>
+            <button onclick="restartGame()">重新開始</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        const MAP_SIZE = 3000;
+        const PLAYER_SPEED = 5;
+        const MOVE_FORWARD_SPEED = 6;
+        const TILE_SIZE = 80;
+        
+        let gameRunning = false;
+        let shopOpen = false;
+        let player = {};
+        let zombies = [];
+        let bullets = [];
+        let particles = [];
+        let bloodSpots = [];
+        let wave = 1;
+        let zombiesToSpawn = 0;
+        let spawnTimer = 0;
+        let lastTime = 0;
+        
+        const CAMERA_HEIGHT = 180;
+        const FOV = 90;
+        
+        const weapons = {
+            pistol: { name: '手槍', damage: 30, fireRate: 250, ammo: Infinity, reloadTime: 400, spread: 2, color: '#ffaa00', speed: 30, owned: true, modelLen: 60 },
+            rifle: { name: '步槍', damage: 20, fireRate: 100, ammo: 30, reloadTime: 1800, spread: 4, color: '#00aaff', speed: 35, owned: true, modelLen: 100 },
+            shotgun: { name: '散彈槍', damage: 100, fireRate: 700, ammo: 8, reloadTime: 2500, spread: 20, color: '#ff4444', speed: 25, owned: true, modelLen: 80 },
+            sniper: { name: '狙擊槍', damage: 200, fireRate: 1200, ammo: 5, reloadTime: 3000, spread: 0, color: '#00ff88', speed: 45, owned: false, modelLen: 140 },
+            minigun: { name: '機關槍', damage: 12, fireRate: 50, ammo: 100, reloadTime: 4000, spread: 12, color: '#ff6600', speed: 32, owned: false, modelLen: 70 }
+        };
+        
+        let currentWeapon = 'pistol';
+        let lastShot = 0;
+        let reloading = false;
+        let reloadProgress = 0;
+        
+        let keys = {};
+        let mouseDown = false;
+        let movingForward = false;
+        
+        function initGame() {
+            player = {
+                x: MAP_SIZE / 2,
+                y: MAP_SIZE / 2,
+                angle: 0,
+                hp: 100,
+                maxHp: 100,
+                money: 0,
+                kills: 0,
+                weapons: { pistol: Infinity, rifle: 30, shotgun: 8, sniper: 0, minigun: 0 },
+                bobPhase: 0
+            };
+            zombies = [];
+            bullets = [];
+            particles = [];
+            bloodSpots = [];
+            wave = 1;
+            zombiesToSpawn = 8;
+            spawnTimer = 0;
+            currentWeapon = 'pistol';
+            reloading = false;
+            
+            for (let w in weapons) {
+                if (weapons[w].owned) {
+                    document.querySelector(`.weapon-slot[data-weapon="${w}"]`).style.display = 'flex';
+                } else {
+                    document.querySelector(`.weapon-slot[data-weapon="${w}"]`).style.display = 'none';
+                }
+            }
+            updateUI();
+        }
+        
+        function startGame() {
+            document.getElementById('start-screen').style.display = 'none';
+            initGame();
+            gameRunning = true;
+            canvas.requestPointerLock();
+            requestAnimationFrame(gameLoop);
+            showWaveText();
+        }
+        
+        function restartGame() {
+            document.getElementById('message').style.display = 'none';
+            initGame();
+            gameRunning = true;
+            canvas.requestPointerLock();
+        }
+        
+        function spawnZombie() {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 500 + Math.random() * 300;
+            const hp = 40 + wave * 15 + Math.pow(wave, 1.5) * 5;
+            
+            const types = ['normal', 'fast', 'tank'];
+            let type = 'normal';
+            const rand = Math.random();
+            if (rand > 0.85 && wave >= 3) type = 'tank';
+            else if (rand > 0.7 && wave >= 2) type = 'fast';
+            
+            const speedMod = type === 'fast' ? 1.6 : (type === 'tank' ? 0.6 : 1);
+            
+            zombies.push({
+                x: player.x + Math.cos(angle) * dist,
+                y: player.y + Math.sin(angle) * dist,
+                hp: hp,
+                maxHp: hp,
+                speed: (1.5 + Math.random() * 0.8) * speedMod,
+                type: type,
+                wobble: Math.random() * Math.PI * 2,
+                wobbleSpeed: 0.1 + Math.random() * 0.1,
+                vx: 0,
+                vy: 0
+            });
+        }
+        
+        function shoot() {
+            if (reloading || shopOpen) return;
+            
+            const weapon = weapons[currentWeapon];
+            if (player.weapons[currentWeapon] <= 0 && weapon.ammo !== Infinity) {
+                reload();
+                return;
+            }
+            
+            const now = Date.now();
+            if (now - lastShot < weapon.fireRate) return;
+            lastShot = now;
+            
+            if (weapon.ammo !== Infinity) {
+                player.weapons[currentWeapon]--;
+            }
+            
+            const bulletCount = currentWeapon === 'shotgun' ? 8 : 1;
+            
+            for (let i = 0; i < bulletCount; i++) {
+                const spread = (Math.random() - 0.5) * weapon.spread;
+                bullets.push({
+                    x: player.x,
+                    y: player.y,
+                    z: 30,
+                    angle: player.angle + spread * Math.PI / 180,
+                    speed: weapon.speed,
+                    damage: weapon.damage * (currentWeapon === 'shotgun' ? 0.6 : 1),
+                    color: weapon.color,
+                    distance: 0,
+                    maxDistance: 1200
+                });
+            }
+            
+            for (let i = 0; i < 5; i++) {
+                particles.push({
+                    x: player.x + Math.cos(player.angle) * 40,
+                    y: player.y + Math.sin(player.angle) * 40,
+                    z: 20,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: (Math.random() - 0.5) * 4,
+                    vz: (Math.random() - 0.5) * 2,
+                    life: 1,
+                    color: '#ffff00',
+                    size: 3
+                });
+            }
+            
+            if (player.weapons[currentWeapon] <= 0 && weapon.ammo !== Infinity) {
+                reload();
+            }
+            
+            updateUI();
+        }
+        
+        function reload() {
+            if (reloading || shopOpen) return;
+            const weapon = weapons[currentWeapon];
+            if (weapon.ammo === Infinity) return;
+            
+            reloading = true;
+            reloadProgress = 0;
+            
+            const reloadInterval = setInterval(() => {
+                reloadProgress += 50;
+                document.getElementById('reload-fill').style.width = (reloadProgress / weapon.reloadTime * 100) + '%';
+                
+                if (reloadProgress >= weapon.reloadTime) {
+                    clearInterval(reloadInterval);
+                    player.weapons[currentWeapon] = weapon.ammo;
+                    reloading = false;
+                    document.getElementById('reload-fill').style.width = '0%';
+                    updateUI();
+                }
+            }, 50);
+        }
+        
+        function project(x, y, z) {
+            const dx = x - player.x;
+            const dy = y - player.y;
+            
+            const cos = Math.cos(-player.angle);
+            const sin = Math.sin(-player.angle);
+            const rx = dx * cos - dy * sin;
+            const ry = dx * sin + dy * cos;
+            
+            if (ry <= 10) return null;
+            
+            const scale = 400 / ry;
+            const screenX = canvas.width / 2 + rx * scale;
+            const screenY = canvas.height / 2 - (z - CAMERA_HEIGHT) * scale;
+            
+            return { x: screenX, y: screenY, scale: scale, dist: ry };
+        }
+        
+        function update(deltaTime) {
+            if (!gameRunning || shopOpen) return;
+            
+            if (movingForward) {
+                player.x += Math.cos(player.angle) * MOVE_FORWARD_SPEED;
+                player.y += Math.sin(player.angle) * MOVE_FORWARD_SPEED;
+            }
+            
+            if (keys['w'] || keys['W'] || keys['ArrowUp']) {
+                const cos = Math.cos(player.angle);
+                const sin = Math.sin(player.angle);
+                player.x += cos * PLAYER_SPEED;
+                player.y += sin * PLAYER_SPEED;
+            }
+            if (keys['s'] || keys['S'] || keys['ArrowDown']) {
+                const cos = Math.cos(player.angle);
+                const sin = Math.sin(player.angle);
+                player.x -= cos * PLAYER_SPEED;
+                player.y -= sin * PLAYER_SPEED;
+            }
+            if (keys['a'] || keys['A'] || keys['ArrowLeft']) {
+                const cos = Math.cos(player.angle - Math.PI/2);
+                const sin = Math.sin(player.angle - Math.PI/2);
+                player.x += cos * PLAYER_SPEED;
+                player.y += sin * PLAYER_SPEED;
+            }
+            if (keys['d'] || keys['D'] || keys['ArrowRight']) {
+                const cos = Math.cos(player.angle + Math.PI/2);
+                const sin = Math.sin(player.angle + Math.PI/2);
+                player.x += cos * PLAYER_SPEED;
+                player.y += sin * PLAYER_SPEED;
+            }
+            
+            player.x = Math.max(80, Math.min(MAP_SIZE - 80, player.x));
+            player.y = Math.max(80, Math.min(MAP_SIZE - 80, player.y));
+            
+            if (mouseDown && !movingForward) {
+                movingForward = true;
+            }
+            
+            if (movingForward || mouseDown) {
+                player.bobPhase += 0.15;
+            }
+            
+            if (mouseDown) {
+                shoot();
+            }
+            
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const b = bullets[i];
+                b.x += Math.cos(b.angle) * b.speed;
+                b.y += Math.sin(b.angle) * b.speed;
+                b.distance += b.speed;
+                
+                if (b.distance >= b.maxDistance || b.x < 0 || b.x > MAP_SIZE || b.y < 0 || b.y > MAP_SIZE) {
+                    bullets.splice(i, 1);
+                    continue;
+                }
+                
+                for (let j = zombies.length - 1; j >= 0; j--) {
+                    const z = zombies[j];
+                    const dist = Math.hypot(b.x - z.x, b.y - z.y);
+                    const hitRadius = z.type === 'tank' ? 45 : (z.type === 'fast' ? 25 : 32);
+                    
+                    if (dist < hitRadius) {
+                        z.hp -= b.damage;
+                        bullets.splice(i, 1);
+                        
+                        for (let k = 0; k < 8; k++) {
+                            particles.push({
+                                x: z.x,
+                                y: z.y,
+                                z: 20 + Math.random() * 30,
+                                vx: (Math.random() - 0.5) * 10,
+                                vy: (Math.random() - 0.5) * 10,
+                                vz: Math.random() * 5,
+                                life: 1,
+                                color: '#cc0000',
+                                size: 4 + Math.random() * 5
+                            });
+                        }
+                        
+                        if (z.hp <= 0) {
+                            const money = z.type === 'tank' ? 30 : (z.type === 'fast' ? 15 : 10);
+                            const mult = 1 + wave * 0.1;
+                            player.money += Math.floor(money * mult);
+                            player.kills++;
+                            
+                            for (let k = 0; k < 20; k++) {
+                                bloodSpots.push({
+                                    x: z.x + (Math.random() - 0.5) * 30,
+                                    y: z.y + (Math.random() - 0.5) * 30,
+                                    size: 8 + Math.random() * 15,
+                                    alpha: 0.8
+                                });
+                            }
+                            
+                            zombies.splice(j, 1);
+                            updateUI();
+                        }
+                        break;
+                    }
+                }
+            }
+            
+            for (let i = zombies.length - 1; i >= 0; i--) {
+                const z = zombies[i];
+                z.wobble += z.wobbleSpeed;
+                
+                const baseAngle = Math.atan2(player.y - z.y, player.x - z.x);
+                const wobbleAngle = Math.sin(z.wobble) * 0.15;
+                const angle = baseAngle + wobbleAngle;
+                
+                const targetSpeed = z.speed;
+                z.vx = z.vx * 0.9 + Math.cos(angle) * targetSpeed * 0.1;
+                z.vy = z.vy * 0.9 + Math.sin(angle) * targetSpeed * 0.1;
+                
+                z.x += z.vx;
+                z.y += z.vy;
+                
+                const dist = Math.hypot(player.x - z.x, player.y - z.y);
+                const contactDist = z.type === 'tank' ? 55 : 40;
+                
+                if (dist < contactDist) {
+                    const damage = (z.type === 'tank' ? 15 : (z.type === 'fast' ? 8 : 10)) * deltaTime;
+                    player.hp -= damage;
+                    
+                    const overlay = document.getElementById('damage-overlay');
+                    overlay.classList.add('hit');
+                    setTimeout(() => overlay.classList.remove('hit'), 150);
+                    
+                    if (player.hp <= 30) {
+                        overlay.classList.add('low-hp');
+                    } else {
+                        overlay.classList.remove('low-hp');
+                    }
+                    
+                    if (player.hp <= 0) {
+                        gameOver();
+                    }
+                    updateUI();
+                }
+            }
+            
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.z += p.vz;
+                p.vz -= 0.3;
+                p.life -= 0.025;
+                p.size *= 0.96;
+                
+                if (p.z < 0) {
+                    p.z = 0;
+                    p.vz *= -0.3;
+                }
+                
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+            
+            if (bloodSpots.length > 250) {
+                bloodSpots.splice(0, 60);
+            }
+            
+            if (zombiesToSpawn > 0) {
+                spawnTimer += deltaTime * 1000;
+                const spawnRate = Math.max(350, 1200 - wave * 60);
+                if (spawnTimer > spawnRate) {
+                    spawnZombie();
+                    zombiesToSpawn--;
+                    spawnTimer = 0;
+                }
+            } else if (zombies.length === 0) {
+                wave++;
+                zombiesToSpawn = 8 + Math.floor(wave * 2.5);
+                showWaveText();
+                updateUI();
+            }
+        }
+        
+        function showWaveText() {
+            const waveText = document.getElementById('wave-text');
+            const waveSub = document.getElementById('wave-subtext');
+            
+            const messages = ['準備好了嗎？', '更多喪屍來襲！', '不要死！', '逃離地獄！', '最後一波？', ' survive!', ' 死亡降臨!'];
+            
+            waveText.textContent = `WAVE ${wave}`;
+            waveSub.textContent = messages[Math.min(wave - 1, messages.length - 1)];
+            
+            waveText.style.opacity = '1';
+            waveSub.style.opacity = '1';
+            
+            setTimeout(() => {
+                waveText.style.opacity = '0';
+                waveSub.style.opacity = '0';
+            }, 2500);
+        }
+        
+        function draw() {
+            const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            grad.addColorStop(0, '#080810');
+            grad.addColorStop(0.5, '#0a0a18');
+            grad.addColorStop(1, '#0d0d20');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            drawFloor();
+            drawWorld();
+            drawPlayer();
+            
+            if (reloading) {
+                ctx.fillStyle = '#ffaa00';
+                ctx.font = 'bold 22px Microsoft JhengHei';
+                ctx.textAlign = 'center';
+                ctx.fillText('填彈中...', canvas.width / 2, canvas.height - 140);
+            }
+        }
+        
+        function drawFloor() {
+            ctx.save();
+            
+            const gridSize = TILE_SIZE;
+            const halfMap = MAP_SIZE / 2;
+            
+            for (let gx = -20; gx <= 20; gx++) {
+                for (let gy = -20; gy <= 20; gy++) {
+                    const worldX = player.x + gx * gridSize;
+                    const worldY = player.y + gy * gridSize;
+                    
+                    const projTL = project(worldX - gridSize/2, worldY - gridSize/2, 0);
+                    const projTR = project(worldX + gridSize/2, worldY - gridSize/2, 0);
+                    const projBL = project(worldX - gridSize/2, worldY + gridSize/2, 0);
+                    const projBR = project(worldX + gridSize/2, worldY + gridSize/2, 0);
+                    
+                    if (!projTL || !projTR || !projBL || !projBR) continue;
+                    if (projTL.y > canvas.height || projBL.y < 0) continue;
+                    
+                    const brightness = Math.max(0, 1 - Math.abs(gx) * 0.05 - Math.abs(gy) * 0.05);
+                    const baseColor = Math.floor(15 + brightness * 10);
+                    ctx.fillStyle = `rgb(${baseColor}, ${baseColor - 2}, ${baseColor - 4})`;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(projTL.x, projTL.y);
+                    ctx.lineTo(projTR.x, projTR.y);
+                    ctx.lineTo(projBR.x, projBR.y);
+                    ctx.lineTo(projBL.x, projBL.y);
+                    ctx.closePath();
+                    ctx.fill();
+                    
+                    ctx.strokeStyle = `rgba(40, 35, 45, ${brightness * 0.5})`;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                }
+            }
+            
+            ctx.restore();
+        }
+        
+        function drawWorld() {
+            const renderList = [];
+            
+            for (const spot of bloodSpots) {
+                const proj = project(spot.x, spot.y, 0);
+                if (proj && proj.y < canvas.height && proj.y > 0) {
+                    renderList.push({ type: 'blood', spot: spot, proj: proj });
+                }
+            }
+            
+            for (const z of zombies) {
+                const proj = project(z.x, z.y, 0);
+                if (proj && proj.y < canvas.height && proj.y > -50) {
+                    renderList.push({ type: 'zombie', zombie: z, proj: proj });
+                }
+            }
+            
+            for (const b of bullets) {
+                const proj = project(b.x, b.y, b.z);
+                if (proj && proj.y < canvas.height && proj.y > 0) {
+                    renderList.push({ type: 'bullet', bullet: b, proj: proj });
+                }
+            }
+            
+            for (const p of particles) {
+                const proj = project(p.x, p.y, p.z);
+                if (proj && proj.y < canvas.height && proj.y > 0) {
+                    renderList.push({ type: 'particle', particle: p, proj: proj });
+                }
+            }
+            
+            renderList.sort((a, b) => b.proj.dist - a.proj.dist);
+            
+            for (const item of renderList) {
+                if (item.type === 'blood') drawBlood(item.spot, item.proj);
+                else if (item.type === 'zombie') drawZombie3D(item.zombie, item.proj);
+                else if (item.type === 'bullet') drawBullet(item.bullet, item.proj);
+                else if (item.type === 'particle') drawParticle(item.particle, item.proj);
+            }
+        }
+        
+        function drawBlood(spot, proj) {
+            const size = spot.size * proj.scale * 0.5;
+            if (size < 1) return;
+            
+            ctx.globalAlpha = spot.alpha * 0.7;
+            ctx.fillStyle = '#4a0808';
+            ctx.beginPath();
+            ctx.ellipse(proj.x, proj.y, size, size * 0.7, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+        }
+        
+        function drawZombie3D(z, proj) {
+            const baseSize = z.type === 'tank' ? 55 : (z.type === 'fast' ? 30 : 40);
+            const height = baseSize * 2.5;
+            const width = baseSize * 1.2;
+            
+            const shadowProj = project(z.x, z.y, 0);
+            if (shadowProj) {
+                ctx.globalAlpha = 0.3;
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.ellipse(shadowProj.x, shadowProj.y + 5, baseSize * proj.scale * 0.4, baseSize * proj.scale * 0.2, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+            
+            const bodyColor = z.type === 'tank' ? '#4a3525' : (z.type === 'fast' ? '#6a5545' : '#5a4535');
+            const legColor = '#3a2a1a';
+            const skinColor = '#4a3a2a';
+            
+            const legWidth = baseSize * 0.3 * proj.scale;
+            const legHeight = height * 0.35 * proj.scale;
+            const legX = proj.x - legWidth * 0.8;
+            const legY = proj.y;
+            
+            ctx.fillStyle = legColor;
+            ctx.fillRect(legX - legWidth/2, legY - legHeight, legWidth, legHeight);
+            ctx.fillRect(legX + legWidth * 0.8 - legWidth/2, legY - legHeight, legWidth, legHeight);
+            
+            const bodyWidth = width * proj.scale;
+            const bodyHeight = height * 0.4 * proj.scale;
+            const bodyY = proj.y - legHeight - bodyHeight/2;
+            
+            ctx.fillStyle = bodyColor;
+            ctx.beginPath();
+            ctx.ellipse(proj.x, bodyY, bodyWidth/2, bodyHeight/2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            const headSize = baseSize * 0.4 * proj.scale;
+            const headY = bodyY - bodyHeight/2 - headSize * 0.8;
+            const headWobble = Math.sin(z.wobble * 2) * 3 * proj.scale;
+            
+            ctx.fillStyle = skinColor;
+            ctx.beginPath();
+            ctx.arc(proj.x + headWobble * 0.5, headY, headSize, 0, Math.PI * 2);
+            ctx.fill();
+            
+            const armSwing = Math.sin(z.wobble * 3) * 15 * proj.scale;
+            ctx.fillStyle = bodyColor;
+            
+            ctx.save();
+            ctx.translate(proj.x + bodyWidth/2, bodyY);
+            ctx.rotate(0.3 + armSwing * 0.02);
+            ctx.fillRect(0, -headSize * 0.3, headSize * 0.4, headSize * 0.8);
+            ctx.restore();
+            
+            if (z.type === 'fast') {
+                ctx.save();
+                ctx.translate(proj.x - bodyWidth/2, bodyY);
+                ctx.rotate(-0.3 - armSwing * 0.02);
+                ctx.fillRect(-headSize * 0.4, -headSize * 0.3, headSize * 0.4, headSize * 0.8);
+                ctx.restore();
+            }
+            
+            const eyeSize = headSize * 0.15;
+            ctx.fillStyle = '#aa2222';
+            ctx.beginPath();
+            ctx.arc(proj.x - headSize * 0.25 + headWobble, headY - headSize * 0.1, eyeSize, 0, Math.PI * 2);
+            ctx.arc(proj.x + headSize * 0.25 + headWobble, headY - headSize * 0.1, eyeSize, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = '#ff0000';
+            ctx.beginPath();
+            ctx.arc(proj.x - headSize * 0.25 + headWobble, headY - headSize * 0.1, eyeSize * 0.5, 0, Math.PI * 2);
+            ctx.arc(proj.x + headSize * 0.25 + headWobble, headY - headSize * 0.1, eyeSize * 0.5, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = '#1a0000';
+            ctx.beginPath();
+            ctx.ellipse(proj.x + headWobble, headY + headSize * 0.2, headSize * 0.15, headSize * 0.08, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            const hpPercent = z.hp / z.maxHp;
+            if (hpPercent < 1) {
+                const barWidth = baseSize * 1.5 * proj.scale;
+                const barHeight = 6 * proj.scale;
+                const barY = headY - headSize - 15 * proj.scale;
+                
+                ctx.fillStyle = '#330000';
+                ctx.fillRect(proj.x - barWidth/2, barY, barWidth, barHeight);
+                ctx.fillStyle = hpPercent > 0.5 ? '#44ff44' : (hpPercent > 0.25 ? '#ffff44' : '#ff4444');
+                ctx.fillRect(proj.x - barWidth/2, barY, barWidth * hpPercent, barHeight);
+            }
+        }
+        
+        function drawBullet(b, proj) {
+            const size = 5 * proj.scale;
+            if (size < 1) return;
+            
+            ctx.fillStyle = b.color;
+            ctx.shadowColor = b.color;
+            ctx.shadowBlur = 15;
+            ctx.beginPath();
+            ctx.arc(proj.x, proj.y, size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+        
+        function drawParticle(p, proj) {
+            const size = p.size * proj.scale * 0.5;
+            if (size < 1) return;
+            
+            ctx.globalAlpha = p.life;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(proj.x, proj.y, size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+        }
+        
+        function drawPlayer() {
+            const weapon = weapons[currentWeapon];
+            const recoil = mouseDown ? 18 : 0;
+            const bob = Math.sin(player.bobPhase) * (movingForward ? 8 : 0);
+            
+            ctx.save();
+            ctx.translate(canvas.width / 2, canvas.height / 2 + 80);
+            
+            const gunLen = weapon.modelLen;
+            const gunWidth = 12;
+            
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(-gunWidth - 2, -180 + recoil + bob, gunWidth * 2 + 4, 15);
+            
+            const gunGrad = ctx.createLinearGradient(0, -180 + recoil + bob, 0, 0);
+            gunGrad.addColorStop(0, weapon.color);
+            gunGrad.addColorStop(0.3, '#222');
+            gunGrad.addColorStop(1, '#111');
+            ctx.fillStyle = gunGrad;
+            
+            ctx.shadowColor = weapon.color;
+            ctx.shadowBlur = 20;
+            
+            if (currentWeapon === 'pistol') {
+                ctx.fillRect(-10, -100 + recoil + bob, 20, 90);
+            } else if (currentWeapon === 'rifle') {
+                ctx.fillRect(-12, -180 + recoil + bob, 24, 170);
+                ctx.fillRect(-8, -195 + recoil + bob, 16, 35);
+                ctx.fillRect(-25, -100 + recoil + bob, 50, 10);
+            } else if (currentWeapon === 'shotgun') {
+                ctx.fillRect(-14, -140 + recoil + bob, 28, 130);
+                ctx.fillRect(-18, -155 + recoil + bob, 12, 45);
+                ctx.fillRect(6, -155 + recoil + bob, 12, 45);
+                ctx.fillRect(-28, -80 + recoil + bob, 56, 8);
+            } else if (currentWeapon === 'sniper') {
+                ctx.fillRect(-8, -280 + recoil + bob, 16, 270);
+                ctx.fillStyle = '#0a0a0a';
+                ctx.fillRect(-12, -295 + recoil + bob, 24, 18);
+                ctx.fillRect(-4, -250 + recoil + bob, 8, 140);
+            } else if (currentWeapon === 'minigun') {
+                ctx.fillRect(-30, -120 + recoil + bob, 60, 100);
+                ctx.fillStyle = '#333';
+                for (let i = 0; i < 4; i++) {
+                    ctx.fillRect(-25 + i * 15, -140 + recoil + bob, 10, 25);
+                }
+                ctx.fillRect(-35, -90 + recoil + bob, 70, 12);
+            }
+            
+            ctx.shadowBlur = 0;
+            ctx.restore();
+        }
+        
+        function updateUI() {
+            document.getElementById('hp').textContent = Math.max(0, Math.floor(player.hp));
+            document.getElementById('money').textContent = player.money;
+            document.getElementById('kills').textContent = player.kills;
+            document.getElementById('wave').textContent = wave;
+            
+            const weapon = weapons[currentWeapon];
+            const ammo = player.weapons[currentWeapon];
+            document.getElementById('ammo').textContent = ammo === Infinity ? '∞' : ammo;
+            document.getElementById('weapon-name').textContent = weapon.name;
+            
+            document.querySelectorAll('.weapon-slot').forEach(slot => {
+                slot.classList.remove('active');
+                if (slot.dataset.weapon === currentWeapon) {
+                    slot.classList.add('active');
+                }
+            });
+        }
+        
+        function openShop() {
+            if (shopOpen) {
+                closeShop();
+                return;
+            }
+            shopOpen = true;
+            document.getElementById('shop-panel').style.display = 'block';
+            document.exitPointerLock();
+        }
+        
+        function closeShop() {
+            shopOpen = false;
+            document.getElementById('shop-panel').style.display = 'none';
+            canvas.requestPointerLock();
+        }
+        
+        function buyItem(item) {
+            const prices = {
+                'medkit': 100, 'rifle_ammo': 50, 'shotgun_ammo': 80,
+                'sniper_ammo': 100, 'minigun_ammo': 150, 'buy_sniper': 500, 'buy_minigun': 800
+            };
+            
+            const price = prices[item];
+            if (player.money < price) return;
+            
+            player.money -= price;
+            
+            switch(item) {
+                case 'medkit':
+                    player.hp = Math.min(player.maxHp, player.hp + 50);
+                    break;
+                case 'rifle_ammo':
+                    player.weapons.rifle += 30;
+                    break;
+                case 'shotgun_ammo':
+                    player.weapons.shotgun += 10;
+                    break;
+                case 'sniper_ammo':
+                    player.weapons.sniper += 8;
+                    break;
+                case 'minigun_ammo':
+                    player.weapons.minigun += 100;
+                    break;
+                case 'buy_sniper':
+                    weapons.sniper.owned = true;
+                    player.weapons.sniper = 5;
+                    document.querySelector('.weapon-slot[data-weapon="sniper"]').style.display = 'flex';
+                    break;
+                case 'buy_minigun':
+                    weapons.minigun.owned = true;
+                    player.weapons.minigun = 100;
+                    document.querySelector('.weapon-slot[data-weapon="minigun"]').style.display = 'flex';
+                    break;
+            }
+            
+            updateUI();
+        }
+        
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('final-kills').textContent = player.kills;
+            document.getElementById('final-wave').textContent = wave;
+            document.getElementById('final-money').textContent = player.money;
+            document.getElementById('message').style.display = 'flex';
+        }
+        
+        function gameLoop(timestamp) {
+            const deltaTime = Math.min((timestamp - lastTime) / 1000, 0.1);
+            lastTime = timestamp;
+            
+            update(deltaTime);
+            draw();
+            
+            if (gameRunning || shopOpen) {
+                requestAnimationFrame(gameLoop);
+            }
+        }
+        
+        canvas.addEventListener('mousemove', (e) => {
+            if (document.pointerLockElement !== canvas) return;
+            
+            const movementX = e.movementX || 0;
+            player.angle += movementX * 0.004;
+        });
+        
+        canvas.addEventListener('mousedown', (e) => {
+            if (document.pointerLockElement !== canvas && !shopOpen) {
+                canvas.requestPointerLock();
+            }
+            if (e.button === 0) {
+                mouseDown = true;
+                movingForward = true;
+            }
+        });
+        
+        canvas.addEventListener('mouseup', (e) => {
+            if (e.button === 0) {
+                mouseDown = false;
+                movingForward = false;
+            }
+        });
+        
+        canvas.addEventListener('mouseleave', () => {
+            mouseDown = false;
+            movingForward = false;
+        });
+        
+        canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+        
+        document.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            
+            if (e.key === '1' && weapons.pistol.owned) currentWeapon = 'pistol';
+            if (e.key === '2' && weapons.rifle.owned) currentWeapon = 'rifle';
+            if (e.key === '3' && weapons.shotgun.owned) currentWeapon = 'shotgun';
+            if (e.key === '4' && weapons.sniper.owned) currentWeapon = 'sniper';
+            if (e.key === '5' && weapons.minigun.owned) currentWeapon = 'minigun';
+            if ((e.key === 'r' || e.key === 'R') && !shopOpen) reload();
+            if ((e.key === 'b' || e.key === 'B') && gameRunning) openShop();
+            
+            updateUI();
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+        
+        canvas.addEventListener('click', () => {
+            if (!document.pointerLockElement && !shopOpen && gameRunning) {
+                canvas.requestPointerLock();
+            }
+        });
+        
+        document.querySelectorAll('.shop-item').forEach(item => {
+            item.addEventListener('click', () => {
+                if (shopOpen && gameRunning) {
+                    buyItem(item.dataset.item);
+                }
+            });
+        });
+        
+        document.querySelectorAll('.weapon-slot').forEach(slot => {
+            slot.addEventListener('click', () => {
+                const weapon = slot.dataset.weapon;
+                if (weapons[weapon].owned) {
+                    currentWeapon = weapon;
+                    updateUI();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
